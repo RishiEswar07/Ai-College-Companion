@@ -12,6 +12,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "db:verify": "node scripts/verify-db.js",
+    "db:check-env": "node scripts/check-db-env.js",
     "test:auth": "node scripts/test-auth.js",
     "test:documents": "node scripts/test-documents.js",
     "test:rag": "node scripts/test-rag.js",

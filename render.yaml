@@ -10,8 +10,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 5000
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL
@@ -27,16 +27,16 @@ services:
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-001
       - key: GEMINI_EMBEDDING_DIMENSIONS
-        value: 768
+        value: "768"
       - key: FRONTEND_URL
         sync: false
       - key: MAX_UPLOAD_SIZE_MB
-        value: 10
+        value: "10"
       - key: RAG_CHUNK_SIZE_TOKENS
-        value: 800
+        value: "800"
       - key: RAG_CHUNK_OVERLAP_TOKENS
-        value: 150
+        value: "150"
       - key: RAG_SIMILARITY_THRESHOLD
-        value: 0.65
+        value: "0.65"
       - key: RAG_TOP_K
-        value: 6
+        value: "6"
