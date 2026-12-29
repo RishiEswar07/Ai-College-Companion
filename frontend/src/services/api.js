@@ -38,10 +38,17 @@ api.interceptors.response.use(
       window.dispatchEvent(new Event('acc:session-expired'));
     }
 
-    const message =
-      error.response?.data?.message ||
-      error.message ||
-      'An unexpected network error occurred.';
+    let message = error.response?.data?.message;
+    if (!message) {
+      if (!error.response) {
+        message = 'Cannot reach the backend server. Make sure the backend is running.';
+      } else if (status === 500 && !error.response.data) {
+        message =
+          'Backend server is unreachable (make sure the API server is running on port 5000).';
+      } else {
+        message = error.message || 'An unexpected network error occurred.';
+      }
+    }
     return Promise.reject({ ...error, userMessage: message });
   }
 );
