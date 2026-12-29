@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: ai-college-companion-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install --include=dev && npm run prisma:generate && npm run prisma:deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: GEMINI_EMBEDDING_DIMENSIONS
+        value: 768
+      - key: FRONTEND_URL
+        sync: false
+      - key: MAX_UPLOAD_SIZE_MB
+        value: 10
+      - key: RAG_CHUNK_SIZE_TOKENS
+        value: 800
+      - key: RAG_CHUNK_OVERLAP_TOKENS
+        value: 150
+      - key: RAG_SIMILARITY_THRESHOLD
+        value: 0.65
+      - key: RAG_TOP_K
+        value: 6

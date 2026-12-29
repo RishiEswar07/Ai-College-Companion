@@ -1,0 +1,218 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum DocumentCategory {
+  SYLLABUS
+  TIMETABLE
+  REGULATIONS
+  PLACEMENT
+  CIRCULARS
+  ACADEMIC_MATERIALS
+  OTHER
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ModuleType {
+  COLLEGE
+  ACADEMIC
+  PLACEMENT
+  REGULATION
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum EligibilityStatus {
+  ELIGIBLE
+  NOT_ELIGIBLE
+  NEEDS_MORE_INFO
+}
+
+model User {
+  id             String           @id @default(uuid())
+  name           String
+  email          String           @unique
+  password       String
+  role           Role             @default(STUDENT)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  documents       Document[]
+  chats           Chat[]
+  studentProfile  StudentProfile?
+  studyPlans      StudyPlan[]
+  placementChecks PlacementCheck[]
+
+  @@index([role])
+  @@map("Users")
+}
+
+model Document {
+  id               String           @id @default(uuid())
+  userId           String
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileHash         String?
+  mimeType         String           @default("application/pdf")
+  fileSize         Int              @default(0)
+  category         DocumentCategory @default(OTHER)
+  isCollegeWide    Boolean          @default(false)
+  extractedText    String?          @db.Text
+  pageCount        Int?
+  processingStatus ProcessingStatus @default(PENDING)
+  processingError  String?          @db.Text
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks           DocumentChunk[]
+  studyPlans       StudyPlan[]
+  placementChecks  PlacementCheck[]
+
+  @@unique([userId, fileHash])
+  @@index([userId])
+  @@index([category])
+  @@index([processingStatus])
+  @@index([isCollegeWide, category])
+  @@index([createdAt])
+  @@map("Documents")
+}
+
+model DocumentChunk {
+  id         String                      @id @default(uuid())
+  documentId String
+  chunkText  String                      @db.Text
+  pageNumber Int
+  chunkIndex Int
+  tokenCount Int?
+  // Matches Google Gemini gemini-embedding-001 with outputDimensionality = 768 (MRL).
+  // 768 dims is explicitly recommended by Google and fully supports pgvector HNSW indexing.
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                    @default(now())
+
+  document   Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+  @@index([documentId, pageNumber])
+  @@map("DocumentChunks")
+}
+
+model Chat {
+  id         String     @id @default(uuid())
+  userId     String
+  title      String
+  moduleType ModuleType @default(COLLEGE)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@index([userId, updatedAt])
+  @@index([userId, moduleType])
+  @@map("Chats")
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  chatId    String
+  role      MessageRole
+  content   String      @db.Text
+  sources   Json?
+  createdAt DateTime    @default(now())
+
+  chat      Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
+  @@map("Messages")
+}
+
+model StudentProfile {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  department           String?
+  graduationYear       Int?
+  cgpa                 Decimal? @db.Decimal(4, 2)
+  currentArrears       Int      @default(0)
+  previousArrears      Int      @default(0)
+  technicalSkills      String[] @default([])
+  programmingLanguages String[] @default([])
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([department])
+  @@index([graduationYear])
+  @@map("StudentProfiles")
+}
+
+model StudyPlan {
+  id            String    @id @default(uuid())
+  userId        String
+  documentId    String?
+  subject       String
+  daysRemaining Int
+  hoursPerDay   Int
+  examDate      DateTime?
+  difficulty    String    @default("Balanced")
+  planData      Json
+  sources       Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document      Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("StudyPlans")
+}
+
+model PlacementCheck {
+  id                String            @id @default(uuid())
+  userId            String
+  documentId        String?
+  companyName       String
+  status            EligibilityStatus
+  summary           String            @db.Text
+  reasons           Json
+  missingCriteria   Json
+  skillGaps         Json
+  recommendedTopics Json
+  extractedCriteria Json
+  sources           Json
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document          Document?         @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@map("PlacementChecks")
+}

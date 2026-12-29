@@ -1,0 +1,23 @@
+# Optional Docker setup providing PostgreSQL with pgvector pre-installed.
+# Useful on Windows if your local PostgreSQL 18 installation does not yet include the pgvector extension.
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: ai-college-companion-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ai_college_companion
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ai_college_companion"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgvector_data:
