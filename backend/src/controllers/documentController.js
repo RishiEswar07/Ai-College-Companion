@@ -202,40 +202,43 @@ const uploadDocument = async (req, res, next) => {
       });
     }
 
-    // Store extracted text, page count, and chunks first (status stays PROCESSING until embeddings succeed)
-    const createdChunks = await prisma.$transaction(async (tx) => {
-      const records = [];
-      for (const chunk of processed.chunks) {
-        const saved = await tx.documentChunk.create({
+    // Store extracted text, page count, and chunks atomically in a single batched round-trip
+    // (avoids Prisma's 5s default interactive transaction timeout on multi-page PDFs over remote DB)
+    const createdChunks = await prisma.$transaction(
+      async (tx) => {
+        const records =
+          processed.chunks.length > 0
+            ? await tx.documentChunk.createManyAndReturn({
+                data: processed.chunks.map((chunk) => ({
+                  documentId: documentRecord.id,
+                  chunkText: chunk.chunkText,
+                  pageNumber: chunk.pageNumber,
+                  chunkIndex: chunk.chunkIndex,
+                  tokenCount: chunk.tokenCount,
+                })),
+                select: {
+                  id: true,
+                  chunkText: true,
+                  pageNumber: true,
+                  chunkIndex: true,
+                },
+              })
+            : [];
+
+        await tx.document.update({
+          where: { id: documentRecord.id },
           data: {
-            documentId: documentRecord.id,
-            chunkText: chunk.chunkText,
-            pageNumber: chunk.pageNumber,
-            chunkIndex: chunk.chunkIndex,
-            tokenCount: chunk.tokenCount,
-          },
-          select: {
-            id: true,
-            chunkText: true,
-            pageNumber: true,
-            chunkIndex: true,
+            extractedText: processed.fullText,
+            pageCount: processed.pageCount,
+            processingStatus: 'PROCESSING',
+            processingError: null,
           },
         });
-        records.push(saved);
-      }
 
-      await tx.document.update({
-        where: { id: documentRecord.id },
-        data: {
-          extractedText: processed.fullText,
-          pageCount: processed.pageCount,
-          processingStatus: 'PROCESSING',
-          processingError: null,
-        },
-      });
-
-      return records;
-    });
+        return records;
+      },
+      { maxWait: 10000, timeout: 30000 }
+    );
 
     // Generate and store 768-dim Gemini embeddings in pgvector
     let embeddingResult;
